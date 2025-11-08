@@ -1,0 +1,108 @@
+const express = require('express');
+const cors = require('cors');
+const config = require('./config');
+
+// Import des routes
+const patientsRoute = require('./routes/patients');
+
+const app = express();
+
+// Middleware de logging des requêtes
+app.use((req, res, next) => {
+    console.log(`${new Date().toISOString()} - ${req.method} ${req.url}`);
+    next();
+});
+
+// Configuration CORS
+app.use(cors({
+    origin: 'http://localhost:3000',
+    methods: ['GET', 'POST', 'PUT', 'DELETE'],
+    allowedHeaders: ['Content-Type', 'Authorization']
+}));
+
+// Middleware pour parser le JSON
+app.use(express.json());
+
+// Routes
+app.use('/api/patients', patientsRoute);
+
+// Route d'Authentification
+app.post('/api/auth/login', (req, res) => {
+    const { matricule, password } = req.body;
+
+    try {
+        // Logique de Mock de l'Authentification
+        if (matricule === 'M-1025' && password === 'demo123') {
+            return res.json({
+                success: true,
+                user: { 
+                    matricule,
+                    nom: 'Dr. Daniel',
+                    role: 'Médecin'
+                },
+                token: 'mock-jwt-medecin'
+            });
+        }
+        if (matricule === 'S-2001' && password === 'secu456') {
+            return res.json({
+                success: true,
+                user: {
+                    matricule,
+                    nom: 'Mme. Sarah',
+                    role: 'Secrétariat'
+                },
+                token: 'mock-jwt-secretariat'
+            });
+        }
+
+        return res.status(401).json({
+            success: false,
+            message: 'Matricule ou mot de passe incorrect.'
+        });
+    } catch (error) {
+        console.error('Erreur d\'authentification:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Erreur lors de l\'authentification'
+        });
+    }
+});
+
+// Gestionnaire d'erreur 404 pour les routes non trouvées
+app.use((req, res) => {
+    res.status(404).json({
+        success: false,
+        message: 'Route non trouvée'
+    });
+});
+
+const PORT = 5001;
+
+// Démarrage du serveur
+const server = app.listen(PORT, () => {
+    console.log(`
+    =======================================================
+    🏥 Serveur HRMS démarré avec succès
+    📡 Port: ${PORT}
+    🌍 Mode: ${process.env.NODE_ENV || 'development'}
+    ⏰ Démarré le: ${new Date().toLocaleString()}
+    =======================================================
+    `);
+});
+
+// Gestion gracieuse de l'arrêt du serveur
+process.on('SIGTERM', () => {
+    console.log('Signal SIGTERM reçu. Arrêt gracieux du serveur...');
+    server.close(() => {
+        console.log('Serveur arrêté avec succès');
+        process.exit(0);
+    });
+});
+
+process.on('SIGINT', () => {
+    console.log('Signal SIGINT reçu. Arrêt gracieux du serveur...');
+    server.close(() => {
+        console.log('Serveur arrêté avec succès');
+        process.exit(0);
+    });
+});
